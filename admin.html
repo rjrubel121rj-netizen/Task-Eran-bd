@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskEarn Admin — কন্ট্রোল প্যানেল</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Hind Siliguri', 'Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .panel-enter {
+      animation: fadeSlide 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased min-h-screen overflow-x-hidden">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-shield-halved text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold text-white truncate">TaskEarn Admin</h1>
+            <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 text-[11px] font-bold">Unlimited Tasks</span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">টাস্ক তৈরি, প্রুফ রিভিউ এবং উইথড্র ম্যানেজমেন্ট</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" id="sync-now-btn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate"></i>
+          <span>Sync</span>
+        </button>
+        <button type="button" id="reset-state-btn" class="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-800/70 text-xs font-bold text-rose-200 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-trash-can"></i>
+          <span>Reset All (৳0.00)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Section Switcher Tabs -->
+    <div class="max-w-6xl mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto">
+      <button type="button" data-admin-tab="tab-tasks" class="admin-tab-btn px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2">
+        <i class="fa-solid fa-plus-circle"></i>
+        <span>টাস্ক ম্যানেজার (<span id="nav-task-count">0</span>)</span>
+      </button>
+      <button type="button" data-admin-tab="tab-proofs" class="admin-tab-btn px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-slate-300 font-semibold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2">
+        <i class="fa-solid fa-clipboard-check"></i>
+        <span>পেন্ডিং প্রুফ (<span id="nav-proof-count">0</span>)</span>
+      </button>
+      <button type="button" data-admin-tab="tab-withdrawals" class="admin-tab-btn px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-slate-300 font-semibold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2">
+        <i class="fa-solid fa-money-bill-transfer"></i>
+        <span>উইথড্র রিকোয়েস্ট (<span id="nav-wd-count">0</span>)</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Global Feedback Banner -->
+    <div id="admin-feedback" class="hidden px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold"></div>
+
+    <!-- Summary Metrics Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">মোট তৈরি টাস্ক</div>
+        <div id="metric-total-tasks" class="text-xl sm:text-2xl font-extrabold text-sky-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">Pending Proofs</div>
+        <div id="metric-pending-proofs" class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">User Available Balance</div>
+        <div id="metric-user-available" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1">৳0.00</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">User Pending Balance</div>
+        <div id="metric-user-pending" class="text-xl sm:text-2xl font-extrabold text-purple-300 mt-1">৳0.00</div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: UNLIMITED TASK CREATOR & LIST ==================== -->
+    <section id="tab-tasks" class="admin-section panel-enter grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Create Unlimited Tasks Form -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-sky-400"></i>
+              <span>নতুন টাস্ক তৈরি করুন</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">যত খুশি আনলিমিটেড টাস্ক যুক্ত করতে পারবেন।</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">Live Sync</span>
+        </div>
+
+        <form id="create-task-form" class="space-y-3.5" novalidate>
+          <div>
+            <label for="task-title" class="block text-xs font-bold text-slate-300 mb-1">টাস্কের শিরোনাম (Title)</label>
+            <input id="task-title" type="text" placeholder="যেমন: YouTube চ্যানেল সাবস্ক্রাইব ও কমেন্ট" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="task-category" class="block text-xs font-bold text-slate-300 mb-1">ক্যাটাগরি (Category)</label>
+              <select id="task-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="Social Media">Social Media</option>
+                <option value="App Install">App Install</option>
+                <option value="Website Visit">Website Visit</option>
+                <option value="Survey & Review">Survey & Review</option>
+                <option value="YouTube / Video">YouTube / Video</option>
+                <option value="General">General</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="task-reward" class="block text-xs font-bold text-slate-300 mb-1">রিওয়ার্ড (৳ BDT)</label>
+              <input id="task-reward" type="number" step="0.01" min="0.01" placeholder="15.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="task-slots" class="block text-xs font-bold text-slate-300 mb-1">মোট স্লট সংখ্যা (Total Slots)</label>
+            <input id="task-slots" type="number" step="1" min="1" placeholder="100" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+
+          <div>
+            <label for="task-instructions" class="block text-xs font-bold text-slate-300 mb-1">কাজের নিয়মাবলি ও প্রুফ নির্দেশনা (Instructions)</label>
+            <textarea id="task-instructions" rows="4" placeholder="ইউজারকে কী করতে হবে এবং কী প্রুফ সাবমিট করতে হবে তা বিস্তারিত লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm transition shadow-lg shadow-sky-500/15 flex items-center justify-center gap-2">
+            <i class="fa-solid fa-plus"></i>
+            <span>টাস্ক পাবলিশ করুন</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Created Tasks List with Edit / Pause / Resume / Delete -->
+      <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-list-ul text-sky-400"></i>
+              <span>তৈরিকৃত টাস্কসমূহ</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Edit, Pause/Resume অথবা Delete করতে পারবেন।</p>
+          </div>
+          <span id="admin-task-counter" class="px-3 py-1 rounded-full bg-slate-800 text-slate-200 text-xs font-bold">0টি টাস্ক</span>
+        </div>
+
+        <div id="admin-tasks-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PENDING PROOFS REVIEW ==================== -->
+    <section id="tab-proofs" class="admin-section hidden panel-enter bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-magnifying-glass-check text-amber-400"></i>
+            <span>পেন্ডিং প্রুফ রিভিউ (Pending Proofs)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Approve করলে Pending Balance থেকে Available Balance-এ টাকা যাবে এবং completedSlots বাড়বে।</p>
+        </div>
+        <span id="proofs-badge" class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25 text-xs font-bold">0 Pending</span>
+      </div>
+
+      <div id="admin-proofs-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB 3: WITHDRAWAL REQUESTS MANAGEMENT ==================== -->
+    <section id="tab-withdrawals" class="admin-section hidden panel-enter bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-wallet text-emerald-400"></i>
+            <span>উইথড্র রিকোয়েস্ট (Withdrawals)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">পেমেন্ট সম্পন্ন হলে Paid মার্ক করুন অথবা Reject & Refund চাপুন।</p>
+        </div>
+        <span id="wd-badge" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 text-xs font-bold">0 Requests</span>
+      </div>
+
+      <div id="admin-withdrawals-list" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== EDIT TASK MODAL ==================== -->
+  <div id="edit-task-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-800/80 border-b border-slate-700 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-sky-400"></i>
+          <span>টাস্ক এডিট করুন</span>
+        </h3>
+        <button type="button" id="close-edit-modal-x" class="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="edit-task-form" class="p-5 space-y-3.5" novalidate>
+        <input type="hidden" id="edit-task-id" />
+
+        <div>
+          <label for="edit-task-title" class="block text-xs font-bold text-slate-300 mb-1">টাস্কের শিরোনাম</label>
+          <input id="edit-task-title" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-task-category" class="block text-xs font-bold text-slate-300 mb-1">ক্যাটাগরি</label>
+            <select id="edit-task-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="Social Media">Social Media</option>
+              <option value="App Install">App Install</option>
+              <option value="Website Visit">Website Visit</option>
+              <option value="Survey & Review">Survey & Review</option>
+              <option value="YouTube / Video">YouTube / Video</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="edit-task-reward" class="block text-xs font-bold text-slate-300 mb-1">রিওয়ার্ড (৳ BDT)</label>
+            <input id="edit-task-reward" type="number" step="0.01" min="0.01" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-task-slots" class="block text-xs font-bold text-slate-300 mb-1">মোট স্লট সংখ্যা</label>
+          <input id="edit-task-slots" type="number" step="1" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+
+        <div>
+          <label for="edit-task-instructions" class="block text-xs font-bold text-slate-300 mb-1">কাজের নিয়মাবলি</label>
+          <textarea id="edit-task-instructions" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" id="cancel-edit-modal-btn" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm">বাতিল</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm">আপডেট সংরক্ষণ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'taskearn_shared_state_v1';
+
+    /**
+     * Default clean initial state with zero tasks and zero balances.
+     */
+    function defaultState() {
+      return {
+        user: {
+          id: 'USER-1001',
+          name: 'ইউজার',
+          availableBalance: 0,
+          pendingBalance: 0,
+          totalEarned: 0,
+          totalWithdrawn: 0
+        },
+        tasks: [],
+        submissions: [],
+        withdrawals: [],
+        transactions: []
+      };
+    }
+
+    /**
+     * Loads shared state from localStorage under taskearn_shared_state_v1.
+     */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const init = defaultState();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+          return init;
+        }
+        const parsed = JSON.parse(raw);
+        const base = defaultState();
+        return {
+          user: { ...base.user, ...(parsed.user || {}) },
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+          withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+        };
+      } catch (err) {
+        return defaultState();
+      }
+    }
+
+    /**
+     * Persists state to localStorage so open tabs (including User App) sync immediately.
+     */
+    function saveState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showAdminFeedback('localStorage-এ ডেটা সেভ করা যায়নি।', 'error');
+      }
+    }
+
+    function fmtBdt(amount) {
+      return '৳' + Number(amount || 0).toFixed(2);
+    }
+
+    function esc(value) {
+      return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showAdminFeedback(message, type = 'success') {
+      const el = document.getElementById('admin-feedback');
+      if (!el) return;
+      if (!message) {
+        el.textContent = '';
+        el.className = 'hidden px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold';
+        return;
+      }
+      const cls = type === 'error'
+        ? 'bg-rose-950/80 border border-rose-700 text-rose-200'
+        : 'bg-emerald-950/80 border border-emerald-700 text-emerald-200';
+      el.textContent = message;
+      el.className = `px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold ${cls}`;
+    }
+
+    function switchAdminTab(tabId) {
+      document.querySelectorAll('.admin-section').forEach(sec => {
+        if (sec.id === tabId) {
+          sec.classList.remove('hidden');
+          sec.classList.remove('panel-enter');
+          void sec.offsetWidth;
+          sec.classList.add('panel-enter');
+        } else {
+          sec.classList.add('hidden');
+        }
+      });
+
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        if (btn.dataset.adminTab === tabId) {
+          btn.className = 'admin-tab-btn px-3.5 py-2 rounded-xl bg-sky-500 text-slate-950 font-bold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2';
+        } else {
+          btn.className = 'admin-tab-btn px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-slate-300 font-semibold text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-2';
+        }
+      });
+    }
+
+    /**
+     * Renders metrics, created tasks, pending proofs, and withdrawals.
+     */
+    function renderAdmin() {
+      const state = loadState();
+      const { user, tasks, submissions, withdrawals } = state;
+
+      const pendingProofs = submissions.filter(s => s.status === 'pending');
+      const pendingWithdrawals = withdrawals.filter(w => w.status === 'pending');
+
+      // Metrics & top counters
+      document.getElementById('nav-task-count').textContent = tasks.length;
+      document.getElementById('nav-proof-count').textContent = pendingProofs.length;
+      document.getElementById('nav-wd-count').textContent = withdrawals.length;
+
+      document.getElementById('metric-total-tasks').textContent = tasks.length;
+      document.getElementById('metric-pending-proofs').textContent = pendingProofs.length;
+      document.getElementById('metric-user-available').textContent = fmtBdt(user.availableBalance);
+      document.getElementById('metric-user-pending').textContent = fmtBdt(user.pendingBalance);
+      document.getElementById('admin-task-counter').textContent = `${tasks.length}টি টাস্ক`;
+      document.getElementById('proofs-badge').textContent = `${pendingProofs.length} Pending`;
+      document.getElementById('wd-badge').textContent = `${withdrawals.length} Requests (${pendingWithdrawals.length} Pending)`;
+
+      // Render created tasks list
+      const taskContainer = document.getElementById('admin-tasks-list');
+      if (tasks.length === 0) {
+        taskContainer.innerHTML = `
+          <div class="p-8 rounded-2xl bg-slate-950/70 border border-slate-800 text-center space-y-1">
+            <div class="text-sm font-bold text-slate-300">কোনো টাস্ক তৈরি করা হয়নি</div>
+            <p class="text-xs text-slate-500">বাম পাশের ফর্ম থেকে যত খুশি নতুন টাস্ক তৈরি করুন।</p>
+          </div>`;
+      } else {
+        taskContainer.innerHTML = tasks.slice().reverse().map(task => {
+          const status = task.status || 'active';
+          const statusBadge = status === 'active'
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : status === 'paused'
+              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              : 'bg-slate-700/50 text-slate-300 border-slate-600';
+          const pauseLabel = status === 'paused' ? 'Resume' : 'Pause';
+          const pauseIcon = status === 'paused' ? 'fa-play' : 'fa-pause';
+
+          return `
+            <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[11px] font-bold">${esc(task.category || 'General')}</span>
+                    <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${statusBadge}">${esc(status)}</span>
+                  </div>
+                  <h3 class="text-sm sm:text-base font-bold text-white mt-1.5 break-words">${esc(task.title)}</h3>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-sm sm:text-base font-extrabold text-amber-400">${fmtBdt(task.reward)}</div>
+                  <div class="text-[11px] text-slate-400">Slots: <strong class="text-slate-200">${Number(task.completedSlots || 0)}</strong>/${Number(task.totalSlots || 0)}</div>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-400 whitespace-pre-line leading-relaxed">${esc(task.instructions || '')}</p>
+
+              <div class="pt-2.5 border-t border-slate-800/90 flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="openEditTaskModal('${esc(task.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-pen"></i>
+                  <span>Edit</span>
+                </button>
+                <button type="button" onclick="toggleTaskPause('${esc(task.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold transition flex items-center gap-1.5">
+                  <i class="fa-solid ${pauseIcon}"></i>
+                  <span>${pauseLabel}</span>
+                </button>
+                <button type="button" onclick="deleteTaskById('${esc(task.id)}')" class="px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-bold transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-trash"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Render pending user task proofs
+      const proofsContainer = document.getElementById('admin-proofs-list');
+      if (pendingProofs.length === 0) {
+        proofsContainer.innerHTML = `
+          <div class="p-8 rounded-2xl bg-slate-950/70 border border-slate-800 text-center text-xs sm:text-sm text-slate-400">
+            কোনো পেন্ডিং প্রুফ নেই।
+          </div>`;
+      } else {
+        proofsContainer.innerHTML = pendingProofs.map(sub => `
+          <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="text-sm sm:text-base font-bold text-white">${esc(sub.taskTitle)}</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">Submission ID: ${esc(sub.id)} • ${new Date(sub.createdAt || Date.now()).toLocaleString('bn-BD')}</p>
+              </div>
+              <span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-400/25 text-xs font-extrabold shrink-0">${fmtBdt(sub.reward)}</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 whitespace-pre-line break-words">
+              ${esc(sub.proofText)}
+            </div>
+
+            ${sub.imageData ? `
+              <div>
+                <img src="${sub.imageData}" alt="User proof screenshot" class="max-h-56 rounded-xl border border-slate-700 object-contain bg-slate-900" />
+              </div>` : ''}
+
+            <div class="pt-2 flex items-center gap-2.5 flex-wrap">
+              <button type="button" onclick="approveProof('${esc(sub.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-check"></i>
+                <span>Approve</span>
+              </button>
+              <button type="button" onclick="rejectProof('${esc(sub.id)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-xmark"></i>
+                <span>Reject</span>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Render user withdrawal requests
+      const wdContainer = document.getElementById('admin-withdrawals-list');
+      if (withdrawals.length === 0) {
+        wdContainer.innerHTML = `
+          <div class="p-8 rounded-2xl bg-slate-950/70 border border-slate-800 text-center text-xs sm:text-sm text-slate-400">
+            কোনো উইথড্র রিকোয়েস্ট নেই।
+          </div>`;
+      } else {
+        wdContainer.innerHTML = withdrawals.slice().reverse().map(wd => {
+          const isPending = wd.status === 'pending';
+          const statusStyle = wd.status === 'paid'
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : wd.status === 'rejected'
+              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+              : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+          return `
+            <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-xs font-bold">${esc(wd.method)}</span>
+                    <span class="text-sm font-bold text-white break-all">${esc(wd.account)}</span>
+                    <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${statusStyle}">${esc(wd.status)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-1">ID: ${esc(wd.id)} • ${new Date(wd.createdAt || Date.now()).toLocaleString('bn-BD')}</p>
+                </div>
+                <div class="text-base font-extrabold text-emerald-400 shrink-0">${fmtBdt(wd.amount)}</div>
+              </div>
+
+              ${isPending ? `
+                <div class="pt-2 border-t border-slate-800 flex items-center gap-2.5 flex-wrap">
+                  <button type="button" onclick="markWithdrawalPaid('${esc(wd.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Paid</span>
+                  </button>
+                  <button type="button" onclick="rejectAndRefundWithdrawal('${esc(wd.id)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Reject & Refund</span>
+                  </button>
+                </div>` : ''}
+            </div>`;
+        }).join('');
+      }
+    }
+
+    /**
+     * Creates a new task (unlimited tasks supported).
+     */
+    document.getElementById('create-task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('task-title').value.trim();
+      const category = document.getElementById('task-category').value;
+      const reward = Number(document.getElementById('task-reward').value);
+      const totalSlots = parseInt(document.getElementById('task-slots').value, 10);
+      const instructions = document.getElementById('task-instructions').value.trim();
+
+      if (!title) {
+        showAdminFeedback('অনুগ্রহ করে টাস্কের শিরোনাম লিখুন।', 'error');
+        return;
+      }
+      if (Number.isNaN(reward) || reward <= 0) {
+        showAdminFeedback('রিওয়ার্ডের পরিমাণ ৳0.00-এর বেশি হতে হবে।', 'error');
+        return;
+      }
+      if (Number.isNaN(totalSlots) || totalSlots < 1) {
+        showAdminFeedback('মোট স্লট সংখ্যা অন্তত ১ হতে হবে।', 'error');
+        return;
+      }
+      if (!instructions) {
+        showAdminFeedback('অনুগ্রহ করে কাজের নিয়মাবলি লিখুন।', 'error');
+        return;
+      }
+
+      const state = loadState();
+      const uniqueSuffix = Math.random().toString(36).slice(2, 7).toUpperCase();
+      state.tasks.push({
+        id: `TASK-${Date.now()}-${uniqueSuffix}`,
+        title,
+        category,
+        reward,
+        totalSlots,
+        completedSlots: 0,
+        instructions,
+        status: 'active',
+        createdAt: new Date().toISOString()
+      });
+
+      saveState(state);
+      e.target.reset();
+      renderAdmin();
+      showAdminFeedback(`নতুন টাস্ক "${title}" পাবলিশ করা হয়েছে এবং User App-এ সিঙ্ক হয়েছে।`, 'success');
+    });
+
+    function openEditTaskModal(taskId) {
+      const state = loadState();
+      const task = state.tasks.find(t => String(t.id) === String(taskId));
+      if (!task) return;
+
+      document.getElementById('edit-task-id').value = task.id;
+      document.getElementById('edit-task-title').value = task.title || '';
+      document.getElementById('edit-task-category').value = task.category || 'General';
+      document.getElementById('edit-task-reward').value = Number(task.reward || 0);
+      document.getElementById('edit-task-slots').value = Math.max(Number(task.completedSlots || 0), Number(task.totalSlots || 1));
+      document.getElementById('edit-task-instructions').value = task.instructions || '';
+      document.getElementById('edit-task-modal').classList.remove('hidden');
+    }
+    window.openEditTaskModal = openEditTaskModal;
+
+    function closeEditTaskModal() {
+      document.getElementById('edit-task-modal').classList.add('hidden');
+    }
+
+    document.getElementById('close-edit-modal-x').addEventListener('click', closeEditTaskModal);
+    document.getElementById('cancel-edit-modal-btn').addEventListener('click', closeEditTaskModal);
+
+    document.getElementById('edit-task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const taskId = document.getElementById('edit-task-id').value;
+      const title = document.getElementById('edit-task-title').value.trim();
+      const category = document.getElementById('edit-task-category').value;
+      const reward = Number(document.getElementById('edit-task-reward').value);
+      const totalSlots = parseInt(document.getElementById('edit-task-slots').value, 10);
+      const instructions = document.getElementById('edit-task-instructions').value.trim();
+
+      if (!title || Number.isNaN(reward) || reward <= 0 || Number.isNaN(totalSlots) || totalSlots < 1 || !instructions) {
+        showAdminFeedback('সঠিক তথ্য দিয়ে টাস্ক আপডেট করুন।', 'error');
+        return;
+      }
+
+      const state = loadState();
+      const task = state.tasks.find(t => String(t.id) === String(taskId));
+      if (!task) return;
+
+      const done = Number(task.completedSlots || 0);
+      task.title = title;
+      task.category = category;
+      task.reward = reward;
+      task.totalSlots = Math.max(done, totalSlots);
+      task.instructions = instructions;
+      if (done < task.totalSlots && task.status === 'completed') {
+        task.status = 'active';
+      }
+
+      saveState(state);
+      closeEditTaskModal();
+      renderAdmin();
+      showAdminFeedback('টাস্ক আপডেট করা হয়েছে।', 'success');
+    });
+
+    function toggleTaskPause(taskId) {
+      const state = loadState();
+      const task = state.tasks.find(t => String(t.id) === String(taskId));
+      if (!task) return;
+
+      if (task.status === 'paused') {
+        task.status = Number(task.completedSlots || 0) >= Number(task.totalSlots || 0) ? 'completed' : 'active';
+      } else if (task.status === 'active') {
+        task.status = 'paused';
+      }
+
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback(`টাস্ক স্ট্যাটাস আপডেট হয়েছে: ${task.status}।`, 'success');
+    }
+    window.toggleTaskPause = toggleTaskPause;
+
+    function deleteTaskById(taskId) {
+      const state = loadState();
+      const beforeCount = state.tasks.length;
+      state.tasks = state.tasks.filter(t => String(t.id) !== String(taskId));
+      if (state.tasks.length === beforeCount) return;
+
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback('টাস্কটি ডিলিট করা হয়েছে।', 'success');
+    }
+    window.deleteTaskById = deleteTaskById;
+
+    /**
+     * Approves a pending proof: moves reward from Pending Balance to Available Balance,
+     * increments Total Earned, increments task completedSlots, and records a transaction.
+     */
+    function approveProof(submissionId) {
+      const state = loadState();
+      const sub = state.submissions.find(s => String(s.id) === String(submissionId));
+      if (!sub || sub.status !== 'pending') return;
+
+      const reward = Number(sub.reward || 0);
+      sub.status = 'approved';
+
+      state.user.pendingBalance = Math.max(0, Number(state.user.pendingBalance || 0) - reward);
+      state.user.availableBalance = Number(state.user.availableBalance || 0) + reward;
+      state.user.totalEarned = Number(state.user.totalEarned || 0) + reward;
+
+      const task = state.tasks.find(t => String(t.id) === String(sub.taskId));
+      if (task) {
+        task.completedSlots = Number(task.completedSlots || 0) + 1;
+        if (task.completedSlots >= Number(task.totalSlots || 0)) {
+          task.status = 'completed';
+        }
+      }
+
+      state.transactions.push({
+        id: 'TX-' + Date.now(),
+        label: `টাস্ক অনুমোদিত: ${sub.taskTitle}`,
+        amount: reward,
+        status: 'approved',
+        createdAt: new Date().toISOString()
+      });
+
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback(`প্রুফ অনুমোদিত হয়েছে (${fmtBdt(reward)} Available Balance-এ যুক্ত হয়েছে)।`, 'success');
+    }
+    window.approveProof = approveProof;
+
+    /**
+     * Rejects a pending proof and deducts the reward from Pending Balance.
+     */
+    function rejectProof(submissionId) {
+      const state = loadState();
+      const sub = state.submissions.find(s => String(s.id) === String(submissionId));
+      if (!sub || sub.status !== 'pending') return;
+
+      const reward = Number(sub.reward || 0);
+      sub.status = 'rejected';
+      state.user.pendingBalance = Math.max(0, Number(state.user.pendingBalance || 0) - reward);
+
+      state.transactions.push({
+        id: 'TX-' + Date.now(),
+        label: `প্রুফ বাতিল: ${sub.taskTitle}`,
+        amount: -reward,
+        status: 'rejected',
+        createdAt: new Date().toISOString()
+      });
+
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback('প্রুফ বাতিল করা হয়েছে এবং Pending Balance থেকে বাদ দেওয়া হয়েছে।', 'success');
+    }
+    window.rejectProof = rejectProof;
+
+    /**
+     * Marks a pending withdrawal request as Paid.
+     */
+    function markWithdrawalPaid(withdrawalId) {
+      const state = loadState();
+      const wd = state.withdrawals.find(w => String(w.id) === String(withdrawalId));
+      if (!wd || wd.status !== 'pending') return;
+
+      wd.status = 'paid';
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback(`উইথড্র #${wd.id} Paid হিসেবে মার্ক করা হয়েছে।`, 'success');
+    }
+    window.markWithdrawalPaid = markWithdrawalPaid;
+
+    /**
+     * Rejects a pending withdrawal request and refunds Available Balance.
+     */
+    function rejectAndRefundWithdrawal(withdrawalId) {
+      const state = loadState();
+      const wd = state.withdrawals.find(w => String(w.id) === String(withdrawalId));
+      if (!wd || wd.status !== 'pending') return;
+
+      const amount = Number(wd.amount || 0);
+      wd.status = 'rejected';
+      state.user.availableBalance = Number(state.user.availableBalance || 0) + amount;
+      state.user.totalWithdrawn = Math.max(0, Number(state.user.totalWithdrawn || 0) - amount);
+
+      state.transactions.push({
+        id: 'TX-' + Date.now(),
+        label: `উইথড্র রিফান্ড (${wd.method} • ${wd.account})`,
+        amount,
+        status: 'refunded',
+        createdAt: new Date().toISOString()
+      });
+
+      saveState(state);
+      renderAdmin();
+      showAdminFeedback(`উইথড্র বাতিল হয়েছে এবং ${fmtBdt(amount)} Available Balance-এ রিফান্ড করা হয়েছে।`, 'success');
+    }
+    window.rejectAndRefundWithdrawal = rejectAndRefundWithdrawal;
+
+    // Tab navigation event listeners
+    document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
+    });
+
+    // Manual sync & reset buttons
+    document.getElementById('sync-now-btn').addEventListener('click', () => {
+      renderAdmin();
+      showAdminFeedback('সর্বশেষ ডেটা সিঙ্ক করা হয়েছে।', 'success');
+    });
+
+    document.getElementById('reset-state-btn').addEventListener('click', () => {
+      const fresh = defaultState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      renderAdmin();
+      showAdminFeedback('সব টাস্ক, প্রুফ, উইথড্র এবং ব্যালেন্স (৳0.00) রিসেট করা হয়েছে।', 'success');
+    });
+
+    // Sync across tabs when User App or Admin updates localStorage
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        renderAdmin();
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAdmin();
+    });
+  </script>
+</body>
+</html>
