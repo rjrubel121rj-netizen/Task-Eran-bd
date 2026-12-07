@@ -2,8 +2,10 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaskEarn — ইউজার অ্যাপ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TaskEarn — বাংলা টাস্ক ও ওয়ালেট মিনি অ্যাপ</title>
+  <!-- Telegram Mini App WebApp SDK for seamless Telegram WebView integration -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,249 +33,486 @@
         transform: translateY(0);
       }
     }
-    .tab-enter {
+    .tab-animate {
       animation: tabFadeIn 0.2s ease-out forwards;
+    }
+    body {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 antialiased pb-24 overflow-x-hidden">
+<body class="bg-slate-100 text-slate-900 antialiased overflow-x-hidden">
 
-  <!-- Top App Bar -->
-  <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
-          <i class="fa-solid fa-coins text-sm"></i>
+  <!-- Top Header: No Admin button visible in normal user view -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
+    <div class="max-w-xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <!-- Tap "TaskEarn" brand logo 5 times within 3 seconds to open Admin PIN modal -->
+      <div
+        id="brand-logo-trigger"
+        role="button"
+        tabindex="0"
+        aria-label="TaskEarn"
+        class="flex items-center gap-2.5 min-w-0 select-none cursor-pointer focus:outline-none"
+      >
+        <div id="header-badge-icon" class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-xs shrink-0 transition-colors">
+          <i id="header-icon" class="fa-solid fa-coins text-sm"></i>
         </div>
         <div class="min-w-0">
-          <div class="text-base font-bold text-slate-900 leading-tight truncate">TaskEarn</div>
-          <div id="top-user-subtitle" class="text-[11px] text-slate-500 truncate">ইউজার অ্যাকাউন্ট</div>
+          <div class="text-base font-extrabold text-slate-900 leading-tight truncate">TaskEarn</div>
+          <div id="header-subtitle" class="text-[11px] font-medium text-slate-500 truncate">Telegram Mini App • ৳0.00 থেকে শুরু</div>
         </div>
       </div>
-      <div id="top-available-badge" class="px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-bold text-xs sm:text-sm shrink-0">
-        ৳0.00
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="header-available-pill" class="px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-extrabold text-xs">
+          ৳0.00
+        </div>
+        <!-- Only displayed when Admin Panel is actively unlocked -->
+        <button
+          type="button"
+          id="header-back-to-user-btn"
+          class="hidden px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold text-xs transition items-center gap-1.5 cursor-pointer"
+        >
+          <i class="fa-solid fa-mobile-screen-button text-[11px]"></i>
+          <span>User View</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+  <!-- Main Content Container -->
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
 
-    <!-- ==================== HOME TAB ==================== -->
-    <section id="view-home" class="app-view tab-enter space-y-4">
-      <div class="rounded-2xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-900 text-white p-5 shadow-md">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 text-[11px] font-semibold">
-          <i class="fa-solid fa-bolt"></i> টাস্ক ও আর্নিং ড্যাশবোর্ড
-        </span>
-        <h1 class="text-xl font-bold mt-2">স্বাগতম, <span id="home-user-name">ইউজার</span>!</h1>
-        <p class="text-xs sm:text-sm text-teal-100/90 mt-1">
-          Task ট্যাব থেকে কাজ শেষ করে প্রুফ জমা দিন। সর্বনিম্ন উইথড্র লিমিট ৳300.00।
-        </p>
+    <!-- ==================== USER APP VIEW ==================== -->
+    <div id="user-view-wrapper" class="space-y-4">
 
-        <div class="grid grid-cols-2 gap-3 mt-4">
-          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5">
-            <div class="text-[11px] text-teal-100">Available Balance</div>
-            <div id="home-available-balance" class="text-xl sm:text-2xl font-extrabold text-white mt-1">৳0.00</div>
+      <!-- 1. HOME TAB -->
+      <section id="tab-home" class="user-tab-panel tab-animate space-y-4">
+        <div class="rounded-2xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-900 text-white p-5 shadow-md">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 text-[11px] font-bold">
+            <i class="fa-solid fa-wallet"></i> ইউজার ওয়ালেট ও টাস্ক হোম
+          </span>
+          <h1 class="text-xl font-extrabold mt-2">স্বাগতম, <span id="home-user-name">ইউজার</span>!</h1>
+          <p class="text-xs sm:text-sm text-teal-100/90 mt-1">
+            Task ট্যাবে গিয়ে কাজ সম্পন্ন করে প্রুফ জমা দিন। সর্বনিম্ন উইথড্র থ্রেশহোল্ড ৳300.00।
+          </p>
+
+          <div class="grid grid-cols-2 gap-3 mt-4">
+            <div class="rounded-xl bg-white/10 border border-white/15 p-3.5">
+              <div class="text-[11px] text-teal-100">Available Balance</div>
+              <div id="home-available-balance" class="text-xl sm:text-2xl font-extrabold text-white mt-1">৳0.00</div>
+            </div>
+            <div class="rounded-xl bg-white/10 border border-white/15 p-3.5">
+              <div class="text-[11px] text-amber-200">Pending Balance</div>
+              <div id="home-pending-balance" class="text-xl sm:text-2xl font-extrabold text-amber-200 mt-1">৳0.00</div>
+            </div>
           </div>
-          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5">
-            <div class="text-[11px] text-amber-200">Pending Balance</div>
-            <div id="home-pending-balance" class="text-xl sm:text-2xl font-extrabold text-amber-200 mt-1">৳0.00</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-file-circle-check text-teal-700"></i>
+              <span>সাম্প্রতিক প্রুফ সাবমিশন</span>
+            </h2>
+            <span id="home-proof-count" class="text-xs font-bold text-slate-500">0টি</span>
           </div>
+          <div id="home-recent-proofs" class="divide-y divide-slate-100"></div>
         </div>
-      </div>
+      </section>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-file-circle-check text-teal-700"></i>
-            <span>সাম্প্রতিক প্রুফ সাবমিশন</span>
-          </h2>
-          <span id="home-submissions-count" class="text-xs font-semibold text-slate-500">0টি</span>
-        </div>
-        <div id="home-submissions-list" class="divide-y divide-slate-100"></div>
-      </div>
-    </section>
-
-    <!-- ==================== TASK TAB ==================== -->
-    <section id="view-task" class="app-view hidden space-y-4">
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">উপলব্ধ টাস্ক</h2>
-          <p class="text-xs text-slate-500">টাস্ক সম্পন্ন করে প্রুফ জমা দিন।</p>
-        </div>
-        <span id="task-count-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold shrink-0">0টি টাস্ক</span>
-      </div>
-
-      <div id="task-list" class="space-y-3"></div>
-    </section>
-
-    <!-- ==================== WALLET TAB ==================== -->
-    <section id="view-wallet" class="app-view hidden space-y-4">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500">Available Balance</div>
-          <div id="wallet-available-balance" class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-1">৳0.00</div>
-        </div>
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500">Pending Balance</div>
-          <div id="wallet-pending-balance" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">৳0.00</div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3.5">
-        <div>
-          <h2 class="text-base font-bold text-slate-900">উইথড্র রিকোয়েস্ট</h2>
-          <p class="text-xs text-slate-500 mt-0.5">সর্বনিম্ন উইথড্র লিমিট <strong>৳300.00</strong>।</p>
-        </div>
-
-        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2">
-          <i class="fa-solid fa-circle-info text-amber-700 shrink-0"></i>
-          <span>সর্বনিম্ন উইথড্র লিমিট: ৳300.00</span>
-        </div>
-
-        <!-- Inline Validation / Status Banner (No alert() used) -->
-        <div id="withdraw-feedback" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
-
-        <form id="withdraw-form" class="space-y-3.5" novalidate>
+      <!-- 2. TASK TAB -->
+      <section id="tab-task" class="user-tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between gap-2">
           <div>
-            <label for="withdraw-method" class="block text-xs font-bold text-slate-700 mb-1">পেমেন্ট মেথড</label>
-            <select id="withdraw-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
-              <option value="bKash">bKash</option>
-              <option value="Nagad">Nagad</option>
-              <option value="Rocket">Rocket</option>
-              <option value="Binance">Binance</option>
-            </select>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">উপলব্ধ টাস্ক</h2>
+            <p class="text-xs text-slate-500">আলাদা লিংক বক্স থেকে কাজ সম্পন্ন করুন এবং প্রুফ জমা দিন।</p>
+          </div>
+          <span id="task-tab-count" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold shrink-0">0টি টাস্ক</span>
+        </div>
+
+        <div id="user-tasks-list" class="space-y-3"></div>
+      </section>
+
+      <!-- 3. WALLET TAB -->
+      <section id="tab-wallet" class="user-tab-panel hidden space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Available Balance</div>
+            <div id="wallet-available-balance" class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-1">৳0.00</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Pending Balance</div>
+            <div id="wallet-pending-balance" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">৳0.00</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3.5">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">উইথড্র রিকোয়েস্ট</h2>
+            <p class="text-xs text-slate-500 mt-0.5">সর্বনিম্ন উইথড্র লিমিট <strong>৳300.00</strong>।</p>
+          </div>
+
+          <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-info text-amber-700 shrink-0"></i>
+            <span>সর্বনিম্ন উইথড্র লিমিট: ৳300.00</span>
+          </div>
+
+          <div id="wallet-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+          <form id="withdrawal-form" class="space-y-3.5" novalidate>
+            <div>
+              <label for="withdraw-method" class="block text-xs font-bold text-slate-700 mb-1">পেমেন্ট মেথড</label>
+              <select id="withdraw-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="bKash">bKash</option>
+                <option value="Nagad">Nagad</option>
+                <option value="Rocket">Rocket</option>
+                <option value="Binance">Binance</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="withdraw-account" class="block text-xs font-bold text-slate-700 mb-1">অ্যাকাউন্ট নম্বর / ওয়ালেট আইডি</label>
+              <input id="withdraw-account" type="text" placeholder="যেমন: 017XXXXXXXX বা Binance Pay ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label for="withdraw-amount" class="block text-xs font-bold text-slate-700 mb-1">টাকার পরিমাণ (সর্বনিম্ন ৳300.00)</label>
+              <input id="withdraw-amount" type="number" step="0.01" min="300" placeholder="300.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-sm transition shadow-xs flex items-center justify-center gap-2 cursor-pointer">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>উইথড্র রিকোয়েস্ট পাঠান</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-teal-700"></i>
+              <span>লেনদেন হিস্ট্রি</span>
+            </h2>
+            <span id="wallet-history-count" class="text-xs font-bold text-slate-500">0টি</span>
+          </div>
+          <div id="wallet-history-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- 4. PROFILE TAB -->
+      <section id="tab-profile" class="user-tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-teal-700 text-white flex items-center justify-center text-xl shrink-0">
+              <i class="fa-solid fa-user"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="profile-display-name" class="text-lg font-bold text-slate-900 truncate">ইউজার</h2>
+              <p class="text-xs text-slate-500 font-mono">ID: <span id="profile-id-text">USER-1001</span></p>
+            </div>
+          </div>
+
+          <div id="profile-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <label for="profile-name-input" class="block text-xs font-bold text-slate-700 mb-1">ইউজার নাম</label>
+            <div class="flex items-center gap-2">
+              <input id="profile-name-input" type="text" placeholder="আপনার নাম লিখুন" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+              <button type="button" id="profile-save-btn" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer">
+                সেভ করুন
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs divide-y divide-slate-100">
+          <div class="px-4 py-3.5 flex items-center justify-between text-sm">
+            <span class="text-slate-600 font-medium">Available Balance</span>
+            <span id="profile-available-balance" class="font-extrabold text-teal-700">৳0.00</span>
+          </div>
+          <div class="px-4 py-3.5 flex items-center justify-between text-sm">
+            <span class="text-slate-600 font-medium">Pending Balance</span>
+            <span id="profile-pending-balance" class="font-extrabold text-amber-600">৳0.00</span>
+          </div>
+          <div class="px-4 py-3.5 flex items-center justify-between text-sm">
+            <span class="text-slate-600 font-medium">Total Earned</span>
+            <span id="profile-total-earned" class="font-extrabold text-slate-900">৳0.00</span>
+          </div>
+          <div class="px-4 py-3.5 flex items-center justify-between text-sm">
+            <span class="text-slate-600 font-medium">Total Withdrawn</span>
+            <span id="profile-total-withdrawn" class="font-extrabold text-rose-600">৳0.00</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ==================== HIDDEN ADMIN PANEL VIEW ==================== -->
+    <div id="admin-view-wrapper" class="hidden tab-animate space-y-4">
+
+      <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-md space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 text-[11px] font-bold">
+              <i class="fa-solid fa-shield-halved"></i> Hidden Admin Panel
+            </span>
+            <h2 class="text-lg font-extrabold mt-1">আনলিমিটেড টাস্ক, প্রুফ ও উইথড্র</h2>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              id="lock-exit-admin-btn"
+              class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <i class="fa-solid fa-lock"></i>
+              <span>Lock / Exit Admin</span>
+            </button>
+            <button
+              type="button"
+              id="admin-reset-state-btn"
+              class="px-3 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/70 text-rose-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>Reset (৳0.00)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl bg-slate-800/90 border border-slate-700/80 p-3">
+            <div class="text-[11px] text-slate-400">মোট টাস্ক</div>
+            <div id="admin-stat-tasks" class="text-lg font-extrabold text-sky-400 mt-0.5">0</div>
+          </div>
+          <div class="rounded-xl bg-slate-800/90 border border-slate-700/80 p-3">
+            <div class="text-[11px] text-slate-400">Pending Proofs</div>
+            <div id="admin-stat-proofs" class="text-lg font-extrabold text-amber-400 mt-0.5">0</div>
+          </div>
+          <div class="rounded-xl bg-slate-800/90 border border-slate-700/80 p-3">
+            <div class="text-[11px] text-slate-400">User Available</div>
+            <div id="admin-stat-available" class="text-lg font-extrabold text-emerald-400 mt-0.5">৳0.00</div>
+          </div>
+          <div class="rounded-xl bg-slate-800/90 border border-slate-700/80 p-3">
+            <div class="text-[11px] text-slate-400">User Pending</div>
+            <div id="admin-stat-pending" class="text-lg font-extrabold text-purple-300 mt-0.5">৳0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-alert" class="hidden px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold"></div>
+
+      <!-- Create Unlimited Tasks Form -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3.5">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-plus-circle text-sky-600"></i>
+              <span>নতুন টাস্ক তৈরি করুন (Unlimited)</span>
+            </h3>
+            <p class="text-xs text-slate-500">যত খুশি টাস্ক যুক্ত করুন এবং আলাদা লিংক ফিল্ডে Task Action Link দিন।</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-bold">Unlimited</span>
+        </div>
+
+        <form id="admin-create-task-form" class="space-y-3.5" novalidate>
+          <div>
+            <label for="admin-task-title" class="block text-xs font-bold text-slate-700 mb-1">টাস্কের শিরোনাম (Title)</label>
+            <input id="admin-task-title" type="text" placeholder="যেমন: চ্যানেল সাবস্ক্রাইব করুন" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="admin-task-category" class="block text-xs font-bold text-slate-700 mb-1">ক্যাটাগরি (Category)</label>
+              <select id="admin-task-category" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-600">
+                <option value="Social Media">Social Media</option>
+                <option value="Website">Website</option>
+                <option value="App Install">App Install</option>
+                <option value="Survey">Survey</option>
+                <option value="General">General</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="admin-task-reward" class="block text-xs font-bold text-slate-700 mb-1">রিওয়ার্ড (৳)</label>
+              <input id="admin-task-reward" type="number" step="0.01" min="0.01" placeholder="15.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" />
+            </div>
           </div>
 
           <div>
-            <label for="withdraw-account" class="block text-xs font-bold text-slate-700 mb-1">অ্যাকাউন্ট নম্বর / ওয়ালেট অ্যাড্রেস</label>
-            <input id="withdraw-account" type="text" placeholder="যেমন: 017XXXXXXXX বা Binance ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <label for="admin-task-slots" class="block text-xs font-bold text-slate-700 mb-1">মোট স্লট সংখ্যা (Total Slots)</label>
+            <input id="admin-task-slots" type="number" step="1" min="1" placeholder="100" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" />
+          </div>
+
+          <!-- Dedicated Separate Task Action Link Input -->
+          <div class="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 space-y-1.5">
+            <label for="admin-task-link" class="block text-xs font-extrabold text-blue-900">
+              <i class="fa-solid fa-link mr-1"></i> কাজের লিংক (Task Action Link)
+            </label>
+            <input id="admin-task-link" type="url" placeholder="https://example.com/task-link" class="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <p class="text-[11px] text-blue-800/80">ইউজার টাস্ক কার্ড ও প্রুফ মডালে আলাদা ক্লিকেবল বাটনে নতুন ট্যাবে খুলবে।</p>
           </div>
 
           <div>
-            <label for="withdraw-amount" class="block text-xs font-bold text-slate-700 mb-1">টাকার পরিমাণ (সর্বনিম্ন ৳300.00)</label>
-            <input id="withdraw-amount" type="number" step="0.01" min="300" placeholder="300.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            <label for="admin-task-instructions" class="block text-xs font-bold text-slate-700 mb-1">কাজের নিয়মাবলি (Instructions)</label>
+            <textarea id="admin-task-instructions" rows="3" placeholder="ইউজার কীভাবে কাজ সম্পন্ন করবে এবং কী প্রুফ দেবে তা লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600"></textarea>
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2">
-            <i class="fa-solid fa-paper-plane"></i>
-            <span>উইথড্র রিকোয়েস্ট পাঠান</span>
+          <button type="submit" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-bold text-sm transition shadow-xs flex items-center justify-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-plus"></i>
+            <span>টাস্ক পাবলিশ করুন</span>
           </button>
         </form>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-clock-rotate-left text-teal-700"></i>
-            <span>লেনদেনের হিস্ট্রি</span>
-          </h2>
-          <span id="transaction-count-badge" class="text-xs font-semibold text-slate-500">0টি</span>
+      <!-- View / Delete Created Tasks -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-sky-600"></i>
+            <span>তৈরিকৃত টাস্কসমূহ</span>
+          </h3>
+          <span id="admin-tasks-badge" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">0টি</span>
         </div>
-        <div id="transaction-history-list" class="divide-y divide-slate-100"></div>
-      </div>
-    </section>
-
-    <!-- ==================== PROFILE TAB ==================== -->
-    <section id="view-profile" class="app-view hidden space-y-4">
-      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
-        <div class="flex items-center gap-3.5">
-          <div class="w-14 h-14 rounded-2xl bg-teal-700 text-white flex items-center justify-center text-xl shrink-0">
-            <i class="fa-solid fa-user"></i>
-          </div>
-          <div class="min-w-0">
-            <h2 id="profile-heading-name" class="text-lg font-bold text-slate-900 truncate">ইউজার</h2>
-            <p class="text-xs text-slate-500 font-mono">ID: <span id="profile-user-id">USER-1001</span></p>
-          </div>
-        </div>
-
-        <div id="profile-feedback" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
-
-        <div class="pt-2 border-t border-slate-100">
-          <label for="profile-name-input" class="block text-xs font-bold text-slate-700 mb-1">প্রোফাইল নাম</label>
-          <div class="flex items-center gap-2">
-            <input id="profile-name-input" type="text" placeholder="আপনার নাম লিখুন" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600" />
-            <button type="button" id="save-profile-name-btn" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition">
-              সংরক্ষণ
-            </button>
-          </div>
-        </div>
+        <div id="admin-created-tasks-list" class="space-y-2.5"></div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">
-        <div class="px-4 py-3.5 flex items-center justify-between text-sm">
-          <span class="text-slate-600 font-medium">Available Balance</span>
-          <span id="profile-available-balance" class="font-extrabold text-teal-700">৳0.00</span>
+      <!-- Approve / Reject Pending Proofs -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-check text-amber-600"></i>
+            <span>পেন্ডিং প্রুফ রিভিউ</span>
+          </h3>
+          <span id="admin-proofs-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">0টি</span>
         </div>
-        <div class="px-4 py-3.5 flex items-center justify-between text-sm">
-          <span class="text-slate-600 font-medium">Pending Balance</span>
-          <span id="profile-pending-balance" class="font-extrabold text-amber-600">৳0.00</span>
-        </div>
-        <div class="px-4 py-3.5 flex items-center justify-between text-sm">
-          <span class="text-slate-600 font-medium">Total Earned</span>
-          <span id="profile-total-earned" class="font-extrabold text-slate-900">৳0.00</span>
-        </div>
-        <div class="px-4 py-3.5 flex items-center justify-between text-sm">
-          <span class="text-slate-600 font-medium">Total Withdrawn</span>
-          <span id="profile-total-withdrawn" class="font-extrabold text-rose-600">৳0.00</span>
-        </div>
+        <div id="admin-pending-proofs-list" class="space-y-3"></div>
       </div>
-    </section>
+
+      <!-- Manage Withdrawals (Paid / Reject & Refund) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-money-bill-transfer text-emerald-700"></i>
+            <span>উইথড্র রিকোয়েস্ট</span>
+          </h3>
+          <span id="admin-wd-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">0টি</span>
+        </div>
+        <div id="admin-withdrawals-list" class="space-y-3"></div>
+      </div>
+
+    </div>
 
   </main>
 
-  <!-- ==================== PROOF MODAL ==================== -->
-  <div id="proof-modal" class="fixed inset-0 z-40 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
-      <div class="p-4 bg-teal-800 text-white flex items-start justify-between gap-2">
-        <div>
-          <span id="proof-modal-reward" class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 text-xs font-bold">৳0.00</span>
-          <h3 id="proof-modal-title" class="text-base font-bold mt-1">টাস্ক প্রুফ জমা দিন</h3>
+  <!-- ==================== ADMIN PIN MODAL ==================== -->
+  <div id="admin-pin-modal" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-4 bg-slate-900 text-white flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold">Admin Password</h3>
+            <p class="text-[11px] text-slate-400">Owner Access Verification</p>
+          </div>
         </div>
-        <button type="button" id="close-proof-modal-x" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0">
+        <button type="button" id="close-pin-modal-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <form id="proof-form" class="p-4 space-y-3.5 overflow-y-auto" novalidate>
-        <input type="hidden" id="proof-task-id" />
-        <div id="proof-modal-instructions" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-line"></div>
-        <div id="proof-feedback" class="hidden px-3 py-2 rounded-xl text-xs font-semibold"></div>
+      <form id="admin-pin-form" class="p-4 space-y-3.5" novalidate>
+        <div id="admin-pin-alert" class="hidden px-3 py-2 rounded-xl text-xs font-semibold"></div>
 
         <div>
-          <label for="proof-text" class="block text-xs font-bold text-slate-700 mb-1">প্রুফ লিংক / ইউজারনেম / বিবরণ</label>
-          <textarea id="proof-text" rows="3" placeholder="কাজের প্রমাণ লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
-        </div>
-
-        <div>
-          <label for="proof-screenshot" class="block text-xs font-bold text-slate-700 mb-1">স্ক্রিনশট (ঐচ্ছিক)</label>
-          <input id="proof-screenshot" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100" />
+          <label for="admin-pin-input" class="block text-xs font-bold text-slate-700 mb-1">Admin Password</label>
+          <input
+            id="admin-pin-input"
+            type="password"
+            autocomplete="off"
+            placeholder="পাসওয়ার্ড লিখুন"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600"
+          />
         </div>
 
         <div class="grid grid-cols-2 gap-2.5 pt-1">
-          <button type="button" id="cancel-proof-modal-btn" class="py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-50">বাতিল</button>
-          <button type="submit" class="py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm">প্রুফ পাঠান</button>
+          <button type="button" id="cancel-pin-modal-btn" class="py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-50 cursor-pointer">বাতিল</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm shadow-xs cursor-pointer">Unlock</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== FIXED BOTTOM NAVIGATION (HOME, TASK, WALLET, PROFILE) ==================== -->
-  <nav aria-label="Bottom Navigation" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.05)]">
-    <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-1">
-      <button type="button" data-view="view-home" class="bottom-tab-btn flex flex-col items-center justify-center gap-1 text-teal-700 font-bold transition active:scale-95">
+  <!-- ==================== PROOF SUBMISSION MODAL ==================== -->
+  <div id="proof-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="p-4 bg-teal-800 text-white flex items-start justify-between gap-2">
+        <div>
+          <span id="proof-modal-reward" class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 text-xs font-bold">৳0.00</span>
+          <h3 id="proof-modal-title" class="text-base font-bold mt-1">প্রুফ জমা দিন</h3>
+        </div>
+        <button type="button" id="close-proof-modal-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="proof-form" class="p-4 space-y-3.5 overflow-y-auto" novalidate>
+        <input type="hidden" id="proof-modal-task-id" />
+        <div id="proof-modal-instructions" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-line"></div>
+
+        <!-- Dedicated Task Link box inside proof modal when a link is available -->
+        <div id="proof-modal-link-box" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5">
+          <div class="text-[11px] font-bold text-blue-900">কাজের লিংক (নতুন ট্যাবে খুলবে):</div>
+          <a
+            id="proof-modal-link-anchor"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-full py-2.5 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 break-all"
+          >
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            <span>কাজের লিংক খুলুন</span>
+          </a>
+        </div>
+
+        <div id="proof-modal-alert" class="hidden px-3 py-2 rounded-xl text-xs font-semibold"></div>
+
+        <div>
+          <label for="proof-text-input" class="block text-xs font-bold text-slate-700 mb-1">প্রুফ লিংক / ইউজারনেম / বিবরণ</label>
+          <textarea id="proof-text-input" rows="3" placeholder="কাজের প্রুফ লিখুন..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+        </div>
+
+        <div>
+          <label for="proof-file-input" class="block text-xs font-bold text-slate-700 mb-1">স্ক্রিনশট (ঐচ্ছিক)</label>
+          <input id="proof-file-input" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" id="cancel-proof-modal-btn" class="py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm hover:bg-slate-50 cursor-pointer">বাতিল</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs cursor-pointer">সাবমিট করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== FIXED 4-TAB BOTTOM NAVIGATION ==================== -->
+  <nav id="bottom-navigation" aria-label="Bottom Navigation" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+    <div class="max-w-xl mx-auto grid grid-cols-4 h-16 px-1">
+      <button type="button" data-tab="tab-home" class="user-nav-btn flex flex-col items-center justify-center gap-1 text-teal-700 font-bold transition active:scale-95 cursor-pointer">
         <i class="fa-solid fa-house text-base"></i>
         <span class="text-[11px]">Home</span>
       </button>
-      <button type="button" data-view="view-task" class="bottom-tab-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95">
+      <button type="button" data-tab="tab-task" class="user-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95 cursor-pointer">
         <i class="fa-solid fa-list-check text-base"></i>
         <span class="text-[11px]">Task</span>
       </button>
-      <button type="button" data-view="view-wallet" class="bottom-tab-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95">
+      <button type="button" data-tab="tab-wallet" class="user-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95 cursor-pointer">
         <i class="fa-solid fa-wallet text-base"></i>
         <span class="text-[11px]">Wallet</span>
       </button>
-      <button type="button" data-view="view-profile" class="bottom-tab-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95">
+      <button type="button" data-tab="tab-profile" class="user-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95 cursor-pointer">
         <i class="fa-solid fa-user text-base"></i>
         <span class="text-[11px]">Profile</span>
       </button>
@@ -282,12 +521,44 @@
 
   <script>
     const STORAGE_KEY = 'taskearn_shared_state_v1';
+    const ADMIN_HASH = '#admin-2026';
+    const ADMIN_SEQUENCE = 'admin123';
+    const ADMIN_PIN = 'Rubel12';
     const MIN_WITHDRAWAL = 300;
 
+    let currentMode = 'user'; // 'user' | 'admin'
+    let activeUserTab = 'tab-home';
+    let isAdminAuthenticated = false;
+
+    let keySequenceBuffer = '';
+    let logoTapTimestamps = [];
+
     /**
-     * Returns initial state with zero tasks and zero balances.
+     * Initializes Telegram Mini App WebApp API safely when running inside Telegram.
      */
-    function createDefaultState() {
+    function initTelegramWebApp() {
+      try {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (!tg) return;
+        tg.ready();
+        if (typeof tg.expand === 'function') {
+          tg.expand();
+        }
+        if (typeof tg.setHeaderColor === 'function') {
+          tg.setHeaderColor('#ffffff');
+        }
+        if (typeof tg.setBackgroundColor === 'function') {
+          tg.setBackgroundColor('#f1f5f9');
+        }
+      } catch (err) {
+        // Fallback cleanly in standalone mobile browsers
+      }
+    }
+
+    /**
+     * Builds initial clean state with zero balances and zero tasks.
+     */
+    function createInitialState() {
       return {
         user: {
           id: 'USER-1001',
@@ -305,38 +576,38 @@
     }
 
     /**
-     * Loads state from localStorage safely.
+     * Reads shared state from localStorage under taskearn_shared_state_v1.
      */
-    function loadState() {
+    function getState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          const initial = createDefaultState();
+          const initial = createInitialState();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
           return initial;
         }
         const parsed = JSON.parse(raw);
-        const fallback = createDefaultState();
+        const initial = createInitialState();
         return {
-          user: { ...fallback.user, ...(parsed.user || {}) },
+          user: { ...initial.user, ...(parsed.user || {}) },
           tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
           submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
           withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
           transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
         };
       } catch (err) {
-        return createDefaultState();
+        return createInitialState();
       }
     }
 
     /**
-     * Saves state to localStorage under taskearn_shared_state_v1.
+     * Persists shared state to localStorage for cross-tab and live synchronization.
      */
-    function saveState(state) {
+    function setState(nextState) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       } catch (err) {
-        setFeedback('withdraw-feedback', 'ব্রাউজার স্টোরেজে ডেটা সংরক্ষণ করা যায়নি।', 'error');
+        showAlertBox('wallet-alert', 'ডেটা localStorage-এ সেভ করা যায়নি।', 'error');
       }
     }
 
@@ -344,15 +615,22 @@
       return '৳' + Number(amount || 0).toFixed(2);
     }
 
-    function escapeHtml(value) {
-      return String(value || '')
+    function escapeHtml(str) {
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
 
-    function setFeedback(elementId, message, variant = 'error') {
+    function normalizeUrl(rawUrl) {
+      const cleaned = String(rawUrl || '').trim();
+      if (!cleaned) return '';
+      if (/^https?:\/\//i.test(cleaned)) return cleaned;
+      return 'https://' + cleaned;
+    }
+
+    function showAlertBox(elementId, message, kind = 'error') {
       const el = document.getElementById(elementId);
       if (!el) return;
       if (!message) {
@@ -360,7 +638,7 @@
         el.className = 'hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold';
         return;
       }
-      const styles = variant === 'success'
+      const styles = kind === 'success'
         ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
         : 'bg-rose-50 border border-rose-200 text-rose-700';
       el.textContent = message;
@@ -368,77 +646,159 @@
     }
 
     /**
-     * Switches between Home, Task, Wallet, and Profile tabs.
+     * Opens the Admin PIN prompt modal.
      */
-    function switchView(viewId) {
-      document.querySelectorAll('.app-view').forEach(section => {
-        if (section.id === viewId) {
-          section.classList.remove('hidden');
-          section.classList.remove('tab-enter');
-          void section.offsetWidth;
-          section.classList.add('tab-enter');
+    function openAdminPinModal() {
+      if (isAdminAuthenticated) {
+        switchAppMode('admin');
+        return;
+      }
+      showAlertBox('admin-pin-alert', '');
+      const input = document.getElementById('admin-pin-input');
+      input.value = '';
+      document.getElementById('admin-pin-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeAdminPinModal() {
+      document.getElementById('admin-pin-modal').classList.add('hidden');
+      document.getElementById('admin-pin-input').value = '';
+    }
+
+    /**
+     * Locks Admin Panel and returns cleanly to standard User View.
+     */
+    function lockAndExitAdmin() {
+      isAdminAuthenticated = false;
+      if (window.location.hash === ADMIN_HASH) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      switchAppMode('user');
+    }
+
+    /**
+     * Switches between User App and unlocked Hidden Admin Panel.
+     */
+    function switchAppMode(mode) {
+      if (mode === 'admin' && !isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+
+      currentMode = mode === 'admin' && isAdminAuthenticated ? 'admin' : 'user';
+
+      const userWrapper = document.getElementById('user-view-wrapper');
+      const adminWrapper = document.getElementById('admin-view-wrapper');
+      const bottomNav = document.getElementById('bottom-navigation');
+      const backToUserBtn = document.getElementById('header-back-to-user-btn');
+      const subtitle = document.getElementById('header-subtitle');
+      const badgeIconWrap = document.getElementById('header-badge-icon');
+      const badgeIcon = document.getElementById('header-icon');
+
+      if (currentMode === 'admin') {
+        userWrapper.classList.add('hidden');
+        adminWrapper.classList.remove('hidden');
+        adminWrapper.classList.remove('tab-animate');
+        void adminWrapper.offsetWidth;
+        adminWrapper.classList.add('tab-animate');
+
+        bottomNav.classList.add('hidden');
+        backToUserBtn.classList.remove('hidden');
+        backToUserBtn.classList.add('flex');
+
+        subtitle.textContent = 'Hidden Admin Mode • আনলিমিটেড টাস্ক';
+        badgeIconWrap.className = 'w-9 h-9 rounded-xl bg-slate-900 text-sky-400 flex items-center justify-center shadow-xs shrink-0 transition-colors';
+        badgeIcon.className = 'fa-solid fa-user-shield text-sm';
+      } else {
+        adminWrapper.classList.add('hidden');
+        userWrapper.classList.remove('hidden');
+        bottomNav.classList.remove('hidden');
+        backToUserBtn.classList.add('hidden');
+        backToUserBtn.classList.remove('flex');
+
+        subtitle.textContent = 'Telegram Mini App • ৳0.00 থেকে শুরু';
+        badgeIconWrap.className = 'w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-xs shrink-0 transition-colors';
+        badgeIcon.className = 'fa-solid fa-coins text-sm';
+        setUserTab(activeUserTab);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    /**
+     * Switches between the 4 fixed bottom tabs: Home, Task, Wallet, Profile.
+     */
+    function setUserTab(tabId) {
+      activeUserTab = tabId;
+
+      document.querySelectorAll('.user-tab-panel').forEach(panel => {
+        if (panel.id === tabId) {
+          panel.classList.remove('hidden');
+          panel.classList.remove('tab-animate');
+          void panel.offsetWidth;
+          panel.classList.add('tab-animate');
         } else {
-          section.classList.add('hidden');
+          panel.classList.add('hidden');
         }
       });
 
-      document.querySelectorAll('.bottom-tab-btn').forEach(btn => {
-        if (btn.dataset.view === viewId) {
-          btn.className = 'bottom-tab-btn flex flex-col items-center justify-center gap-1 text-teal-700 font-bold transition active:scale-95';
+      document.querySelectorAll('.user-nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = 'user-nav-btn flex flex-col items-center justify-center gap-1 text-teal-700 font-bold transition active:scale-95 cursor-pointer';
         } else {
-          btn.className = 'bottom-tab-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95';
+          btn.className = 'user-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition active:scale-95 cursor-pointer';
         }
       });
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      renderApp();
+      renderAll();
     }
 
     /**
-     * Renders balances, submissions, tasks, transactions, and profile details.
+     * Renders both User App and Admin Panel views from localStorage state.
      */
-    function renderApp() {
-      const state = loadState();
+    function renderAll() {
+      const state = getState();
       const { user, tasks, submissions, withdrawals, transactions } = state;
 
-      const availFormatted = formatBdt(user.availableBalance);
-      const pendFormatted = formatBdt(user.pendingBalance);
-      const earnedFormatted = formatBdt(user.totalEarned);
-      const withdrawnFormatted = formatBdt(user.totalWithdrawn);
+      const availText = formatBdt(user.availableBalance);
+      const pendText = formatBdt(user.pendingBalance);
+      const earnedText = formatBdt(user.totalEarned);
+      const withdrawnText = formatBdt(user.totalWithdrawn);
 
-      document.getElementById('top-user-subtitle').textContent = user.name || 'ইউজার অ্যাকাউন্ট';
-      document.getElementById('top-available-badge').textContent = availFormatted;
+      document.getElementById('header-available-pill').textContent = availText;
       document.getElementById('home-user-name').textContent = user.name || 'ইউজার';
-      document.getElementById('home-available-balance').textContent = availFormatted;
-      document.getElementById('home-pending-balance').textContent = pendFormatted;
+      document.getElementById('home-available-balance').textContent = availText;
+      document.getElementById('home-pending-balance').textContent = pendText;
 
-      document.getElementById('wallet-available-balance').textContent = availFormatted;
-      document.getElementById('wallet-pending-balance').textContent = pendFormatted;
+      document.getElementById('wallet-available-balance').textContent = availText;
+      document.getElementById('wallet-pending-balance').textContent = pendText;
 
-      document.getElementById('profile-heading-name').textContent = user.name || 'ইউজার';
-      document.getElementById('profile-user-id').textContent = user.id || 'USER-1001';
-      document.getElementById('profile-available-balance').textContent = availFormatted;
-      document.getElementById('profile-pending-balance').textContent = pendFormatted;
-      document.getElementById('profile-total-earned').textContent = earnedFormatted;
-      document.getElementById('profile-total-withdrawn').textContent = withdrawnFormatted;
+      document.getElementById('profile-display-name').textContent = user.name || 'ইউজার';
+      document.getElementById('profile-id-text').textContent = user.id || 'USER-1001';
+      document.getElementById('profile-available-balance').textContent = availText;
+      document.getElementById('profile-pending-balance').textContent = pendText;
+      document.getElementById('profile-total-earned').textContent = earnedText;
+      document.getElementById('profile-total-withdrawn').textContent = withdrawnText;
 
-      const nameInput = document.getElementById('profile-name-input');
-      if (document.activeElement !== nameInput) {
-        nameInput.value = user.name || 'ইউজার';
+      const profileInput = document.getElementById('profile-name-input');
+      if (document.activeElement !== profileInput) {
+        profileInput.value = user.name || 'ইউজার';
       }
 
-      // Recent proof submissions on Home
-      const homeSubList = document.getElementById('home-submissions-list');
-      document.getElementById('home-submissions-count').textContent = `${submissions.length}টি`;
+      // Home Recent Proof Submissions
+      const homeProofsEl = document.getElementById('home-recent-proofs');
+      document.getElementById('home-proof-count').textContent = `${submissions.length}টি`;
 
       if (submissions.length === 0) {
-        homeSubList.innerHTML = `
+        homeProofsEl.innerHTML = `
           <div class="p-6 text-center text-xs sm:text-sm text-slate-500">
-            এখনো কোনো প্রুফ জমা দেওয়া হয়নি। Task ট্যাব থেকে কাজ করুন।
+            এখনো কোনো প্রুফ জমা দেওয়া হয়নি। Task ট্যাব থেকে কাজ সম্পন্ন করুন।
           </div>`;
       } else {
-        homeSubList.innerHTML = submissions.slice().reverse().slice(0, 6).map(sub => {
-          const badgeClass = sub.status === 'approved'
+        homeProofsEl.innerHTML = submissions.slice().reverse().slice(0, 6).map(sub => {
+          const badgeCls = sub.status === 'approved'
             ? 'bg-emerald-50 text-emerald-700'
             : sub.status === 'rejected'
               ? 'bg-rose-50 text-rose-700'
@@ -451,46 +811,76 @@
               </div>
               <div class="text-right shrink-0">
                 <div class="text-xs font-extrabold text-slate-900">${formatBdt(sub.reward)}</div>
-                <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${escapeHtml(sub.status)}</span>
+                <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${escapeHtml(sub.status)}</span>
               </div>
             </div>`;
         }).join('');
       }
 
-      // Tasks list (starts empty)
-      const taskListEl = document.getElementById('task-list');
-      const activeTasks = tasks.filter(
+      // User Tasks List with dedicated clickable link box opening in a new tab
+      const userTasksEl = document.getElementById('user-tasks-list');
+      const openTasks = tasks.filter(
         t => (t.status || 'active') === 'active' && Number(t.completedSlots || 0) < Number(t.totalSlots || 0)
       );
-      document.getElementById('task-count-badge').textContent = `${activeTasks.length}টি টাস্ক`;
+      document.getElementById('task-tab-count').textContent = `${openTasks.length}টি টাস্ক`;
 
-      if (activeTasks.length === 0) {
-        taskListEl.innerHTML = `
+      if (openTasks.length === 0) {
+        userTasksEl.innerHTML = `
           <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-1.5">
             <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-lg">
-              <i class="fa-solid fa-folder-open"></i>
+              <i class="fa-solid fa-clipboard-list"></i>
             </div>
             <div class="text-sm font-bold text-slate-800">কোনো টাস্ক নেই</div>
-            <p class="text-xs text-slate-500">বর্তমানে কোনো টাস্ক তালিকাভুক্ত নেই।</p>
+            <p class="text-xs text-slate-500">শুরুতে কোনো টাস্ক নেই। নতুন টাস্ক যুক্ত হলে এখানে দেখা যাবে।</p>
           </div>`;
       } else {
-        taskListEl.innerHTML = activeTasks.map(task => {
+        userTasksEl.innerHTML = openTasks.map(task => {
           const totalSlots = Number(task.totalSlots || 0);
-          const doneSlots = Number(task.completedSlots || 0);
-          const remaining = Math.max(0, totalSlots - doneSlots);
+          const completedSlots = Number(task.completedSlots || 0);
+          const remainingSlots = Math.max(0, totalSlots - completedSlots);
+          const safeLink = normalizeUrl(task.link);
+
+          const dedicatedLinkBox = safeLink
+            ? `
+              <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-2" onclick="event.stopPropagation()">
+                <div class="text-[11px] font-bold text-blue-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-arrow-up-right-from-square text-blue-600"></i>
+                  <span>কাজের লিংক (আলাদা বক্স):</span>
+                </div>
+                <a
+                  href="${escapeHtml(safeLink)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="w-full py-2.5 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-2xs"
+                >
+                  <i class="fa-solid fa-external-link-alt"></i>
+                  <span>কাজের লিংক খুলুন</span>
+                </a>
+                <div class="text-[11px] text-blue-950/75 break-all select-all">${escapeHtml(safeLink)}</div>
+              </div>`
+            : '';
+
           return `
-            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <span class="inline-block px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 text-[11px] font-bold">${escapeHtml(task.category || 'General')}</span>
-                  <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1">${escapeHtml(task.title)}</h3>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-1 break-words">${escapeHtml(task.title)}</h3>
                 </div>
                 <span class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 font-extrabold text-xs sm:text-sm shrink-0">${formatBdt(task.reward)}</span>
               </div>
+
               <p class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">${escapeHtml(task.instructions || '')}</p>
+
+              ${dedicatedLinkBox}
+
               <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span class="text-[11px] text-slate-500">বাকি স্লট: <strong>${remaining}</strong> / ${totalSlots}</span>
-                <button type="button" onclick="openProofModal('${escapeHtml(task.id)}')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-bold transition">
+                <span class="text-[11px] text-slate-500">বাকি স্লট: <strong>${remainingSlots}</strong> / ${totalSlots}</span>
+                <button
+                  type="button"
+                  onclick="openProofModal('${escapeHtml(task.id)}')"
+                  class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-bold transition cursor-pointer"
+                >
                   প্রুফ জমা দিন
                 </button>
               </div>
@@ -498,9 +888,9 @@
         }).join('');
       }
 
-      // Transaction history
-      const txListEl = document.getElementById('transaction-history-list');
-      const combinedTx = [
+      // Wallet Transaction History
+      const historyEl = document.getElementById('wallet-history-list');
+      const combinedRows = [
         ...withdrawals.map(w => ({
           title: `উইথড্র (${w.method} • ${w.account})`,
           amount: -Number(w.amount || 0),
@@ -515,41 +905,202 @@
         }))
       ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-      document.getElementById('transaction-count-badge').textContent = `${combinedTx.length}টি`;
+      document.getElementById('wallet-history-count').textContent = `${combinedRows.length}টি`;
 
-      if (combinedTx.length === 0) {
-        txListEl.innerHTML = `
+      if (combinedRows.length === 0) {
+        historyEl.innerHTML = `
           <div class="p-6 text-center text-xs sm:text-sm text-slate-500">
             এখনো কোনো লেনদেন হয়নি।
           </div>`;
       } else {
-        txListEl.innerHTML = combinedTx.map(item => {
-          const isCredit = item.amount >= 0;
+        historyEl.innerHTML = combinedRows.map(item => {
+          const positive = item.amount >= 0;
           return `
             <div class="p-3.5 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.title)}</div>
                 <div class="text-[11px] text-slate-400 mt-0.5">${new Date(item.createdAt).toLocaleString('bn-BD')} • ${escapeHtml(item.status)}</div>
               </div>
-              <div class="text-xs sm:text-sm font-extrabold shrink-0 ${isCredit ? 'text-emerald-700' : 'text-rose-600'}">
-                ${isCredit ? '+' : '-'}${formatBdt(Math.abs(item.amount))}
+              <div class="text-xs sm:text-sm font-extrabold shrink-0 ${positive ? 'text-emerald-700' : 'text-rose-600'}">
+                ${positive ? '+' : '-'}${formatBdt(Math.abs(item.amount))}
               </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Admin Panel Metrics & Lists
+      const pendingList = submissions.filter(s => s.status === 'pending');
+
+      document.getElementById('admin-stat-tasks').textContent = tasks.length;
+      document.getElementById('admin-stat-proofs').textContent = pendingList.length;
+      document.getElementById('admin-stat-available').textContent = availText;
+      document.getElementById('admin-stat-pending').textContent = pendText;
+
+      document.getElementById('admin-tasks-badge').textContent = `${tasks.length}টি`;
+      document.getElementById('admin-proofs-badge').textContent = `${pendingList.length}টি`;
+      document.getElementById('admin-wd-badge').textContent = `${withdrawals.length}টি`;
+
+      const adminTasksEl = document.getElementById('admin-created-tasks-list');
+      if (tasks.length === 0) {
+        adminTasksEl.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+            এখনো কোনো টাস্ক তৈরি করা হয়নি।
+          </div>`;
+      } else {
+        adminTasksEl.innerHTML = tasks.slice().reverse().map(task => {
+          const safeLink = normalizeUrl(task.link);
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-bold text-slate-900 break-words">${escapeHtml(task.title)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(task.category || 'General')} • Slots: ${Number(task.completedSlots || 0)}/${Number(task.totalSlots || 0)} • Status: ${escapeHtml(task.status || 'active')}</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold shrink-0">${formatBdt(task.reward)}</span>
+              </div>
+              <p class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(task.instructions || '')}</p>
+              ${safeLink ? `
+                <div class="text-[11px] text-blue-700 break-all">
+                  <i class="fa-solid fa-link mr-1"></i>
+                  <a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">${escapeHtml(safeLink)}</a>
+                </div>` : ''}
+              <div class="pt-1 flex items-center justify-end">
+                <button
+                  type="button"
+                  onclick="deleteTaskById('${escapeHtml(task.id)}')"
+                  class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  <i class="fa-solid fa-trash mr-1"></i>ডিলিট
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const adminProofsEl = document.getElementById('admin-pending-proofs-list');
+      if (pendingList.length === 0) {
+        adminProofsEl.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+            কোনো পেন্ডিং প্রুফ নেই।
+          </div>`;
+      } else {
+        adminProofsEl.innerHTML = pendingList.map(sub => `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-slate-900">${escapeHtml(sub.taskTitle)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(sub.id)} • ${new Date(sub.createdAt || Date.now()).toLocaleString('bn-BD')}</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold shrink-0">${formatBdt(sub.reward)}</span>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 whitespace-pre-line break-words">
+              ${escapeHtml(sub.proofText)}
+            </div>
+
+            ${sub.imageData ? `
+              <div>
+                <img src="${sub.imageData}" alt="Proof screenshot" class="max-h-48 rounded-lg border border-slate-200 object-contain bg-white" />
+              </div>` : ''}
+
+            <div class="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onclick="approveProofById('${escapeHtml(sub.id)}')"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <i class="fa-solid fa-check mr-1"></i>Approve
+              </button>
+              <button
+                type="button"
+                onclick="rejectProofById('${escapeHtml(sub.id)}')"
+                class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <i class="fa-solid fa-xmark mr-1"></i>Reject
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const adminWdEl = document.getElementById('admin-withdrawals-list');
+      if (withdrawals.length === 0) {
+        adminWdEl.innerHTML = `
+          <div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+            কোনো উইথড্র রিকোয়েস্ট নেই।
+          </div>`;
+      } else {
+        adminWdEl.innerHTML = withdrawals.slice().reverse().map(wd => {
+          const pending = wd.status === 'pending';
+          const statusBadge = wd.status === 'paid'
+            ? 'bg-emerald-100 text-emerald-800'
+            : wd.status === 'rejected'
+              ? 'bg-rose-100 text-rose-800'
+              : 'bg-amber-100 text-amber-800';
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-900 text-xs font-bold">${escapeHtml(wd.method)}</span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-900 break-all">${escapeHtml(wd.account)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge}">${escapeHtml(wd.status)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(wd.id)} • ${new Date(wd.createdAt || Date.now()).toLocaleString('bn-BD')}</div>
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 shrink-0">${formatBdt(wd.amount)}</div>
+              </div>
+
+              ${pending ? `
+                <div class="flex items-center gap-2 pt-1 flex-wrap">
+                  <button
+                    type="button"
+                    onclick="markWithdrawalPaid('${escapeHtml(wd.id)}')"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <i class="fa-solid fa-circle-check mr-1"></i>Paid
+                  </button>
+                  <button
+                    type="button"
+                    onclick="rejectAndRefundWithdrawal('${escapeHtml(wd.id)}')"
+                    class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    <i class="fa-solid fa-rotate-left mr-1"></i>Reject & Refund
+                  </button>
+                </div>` : ''}
             </div>`;
         }).join('');
       }
     }
 
+    /**
+     * Opens the Proof Submission Modal for a given task ID.
+     */
     function openProofModal(taskId) {
-      const state = loadState();
+      const state = getState();
       const task = state.tasks.find(t => String(t.id) === String(taskId));
       if (!task) return;
-      setFeedback('proof-feedback', '');
-      document.getElementById('proof-task-id').value = task.id;
+
+      showAlertBox('proof-modal-alert', '');
+      document.getElementById('proof-modal-task-id').value = task.id;
       document.getElementById('proof-modal-title').textContent = task.title;
       document.getElementById('proof-modal-reward').textContent = formatBdt(task.reward);
       document.getElementById('proof-modal-instructions').textContent = task.instructions || 'নির্দেশনা অনুযায়ী কাজ সম্পন্ন করুন।';
-      document.getElementById('proof-text').value = '';
-      document.getElementById('proof-screenshot').value = '';
+
+      const linkBox = document.getElementById('proof-modal-link-box');
+      const linkAnchor = document.getElementById('proof-modal-link-anchor');
+      const safeLink = normalizeUrl(task.link);
+
+      if (safeLink) {
+        linkAnchor.href = safeLink;
+        linkBox.classList.remove('hidden');
+      } else {
+        linkAnchor.href = '#';
+        linkBox.classList.add('hidden');
+      }
+
+      document.getElementById('proof-text-input').value = '';
+      document.getElementById('proof-file-input').value = '';
       document.getElementById('proof-modal').classList.remove('hidden');
     }
     window.openProofModal = openProofModal;
@@ -568,31 +1119,277 @@
       });
     }
 
-    // Tab navigation listeners
-    document.querySelectorAll('.bottom-tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    // ==================== HIDDEN ADMIN TRIGGERS ====================
+
+    // Trigger 1: URL hash #admin-2026
+    function checkAdminHash() {
+      if (window.location.hash === ADMIN_HASH && !isAdminAuthenticated) {
+        openAdminPinModal();
+      }
+    }
+    window.addEventListener('hashchange', checkAdminHash);
+
+    // Trigger 2: Ctrl+Shift+A / Cmd+Shift+A & Trigger 3: typing sequence "admin123"
+    window.addEventListener('keydown', (e) => {
+      const hasShortcut = (e.ctrlKey || e.metaKey) && e.shiftKey && e.key && e.key.toLowerCase() === 'a';
+      if (hasShortcut) {
+        e.preventDefault();
+        if (isAdminAuthenticated && currentMode === 'admin') {
+          switchAppMode('user');
+        } else {
+          openAdminPinModal();
+        }
+        return;
+      }
+
+      const tagName = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      const isEditingField = tagName === 'input' || tagName === 'textarea' || tagName === 'select' || (e.target && e.target.isContentEditable);
+      if (isEditingField) return;
+
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        keySequenceBuffer = (keySequenceBuffer + e.key.toLowerCase()).slice(-ADMIN_SEQUENCE.length);
+        if (keySequenceBuffer === ADMIN_SEQUENCE) {
+          keySequenceBuffer = '';
+          openAdminPinModal();
+        }
+      }
     });
 
-    // Proof modal listeners
-    document.getElementById('close-proof-modal-x').addEventListener('click', closeProofModal);
+    // Trigger 4: Tap top-left "TaskEarn" brand logo 5 times within 3 seconds
+    document.getElementById('brand-logo-trigger').addEventListener('click', () => {
+      const now = Date.now();
+      logoTapTimestamps = logoTapTimestamps.filter(ts => now - ts <= 3000);
+      logoTapTimestamps.push(now);
+
+      if (logoTapTimestamps.length >= 5) {
+        logoTapTimestamps = [];
+        openAdminPinModal();
+      }
+    });
+
+    // PIN Modal & Mode Controls
+    document.getElementById('close-pin-modal-btn').addEventListener('click', closeAdminPinModal);
+    document.getElementById('cancel-pin-modal-btn').addEventListener('click', closeAdminPinModal);
+    document.getElementById('lock-exit-admin-btn').addEventListener('click', lockAndExitAdmin);
+    document.getElementById('header-back-to-user-btn').addEventListener('click', () => switchAppMode('user'));
+
+    document.getElementById('admin-pin-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const enteredPin = document.getElementById('admin-pin-input').value.trim();
+      if (enteredPin !== ADMIN_PIN) {
+        showAlertBox('admin-pin-alert', 'ভুল পাসওয়ার্ড! আবার চেষ্টা করুন।', 'error');
+        return;
+      }
+      isAdminAuthenticated = true;
+      closeAdminPinModal();
+      switchAppMode('admin');
+      showAlertBox('admin-alert', 'Hidden Admin Panel আনলক হয়েছে।', 'success');
+    });
+
+    // ==================== ADMIN ACTIONS ====================
+    document.getElementById('admin-create-task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+
+      const title = document.getElementById('admin-task-title').value.trim();
+      const category = document.getElementById('admin-task-category').value;
+      const reward = Number(document.getElementById('admin-task-reward').value);
+      const totalSlots = parseInt(document.getElementById('admin-task-slots').value, 10);
+      const link = normalizeUrl(document.getElementById('admin-task-link').value);
+      const instructions = document.getElementById('admin-task-instructions').value.trim();
+
+      if (!title) {
+        showAlertBox('admin-alert', 'অনুগ্রহ করে টাস্কের শিরোনাম লিখুন।', 'error');
+        return;
+      }
+      if (Number.isNaN(reward) || reward <= 0) {
+        showAlertBox('admin-alert', 'রিওয়ার্ড ৳0.00-এর বেশি হতে হবে।', 'error');
+        return;
+      }
+      if (Number.isNaN(totalSlots) || totalSlots < 1) {
+        showAlertBox('admin-alert', 'মোট স্লট সংখ্যা অন্তত ১ হতে হবে।', 'error');
+        return;
+      }
+      if (!instructions) {
+        showAlertBox('admin-alert', 'অনুগ্রহ করে কাজের নিয়মাবলি লিখুন।', 'error');
+        return;
+      }
+
+      const state = getState();
+      const uid = Math.random().toString(36).slice(2, 7).toUpperCase();
+      state.tasks.push({
+        id: `TASK-${Date.now()}-${uid}`,
+        title,
+        category,
+        reward,
+        totalSlots,
+        completedSlots: 0,
+        link,
+        instructions,
+        status: 'active',
+        createdAt: new Date().toISOString()
+      });
+
+      setState(state);
+      e.target.reset();
+      renderAll();
+      showAlertBox('admin-alert', `"${title}" টাস্কটি সফলভাবে তৈরি ও পাবলিশ হয়েছে।`, 'success');
+    });
+
+    function deleteTaskById(taskId) {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const state = getState();
+      state.tasks = state.tasks.filter(t => String(t.id) !== String(taskId));
+      setState(state);
+      renderAll();
+      showAlertBox('admin-alert', 'টাস্কটি ডিলিট করা হয়েছে।', 'success');
+    }
+    window.deleteTaskById = deleteTaskById;
+
+    function approveProofById(submissionId) {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const state = getState();
+      const sub = state.submissions.find(s => String(s.id) === String(submissionId));
+      if (!sub || sub.status !== 'pending') return;
+
+      const reward = Number(sub.reward || 0);
+      sub.status = 'approved';
+
+      state.user.pendingBalance = Math.max(0, Number(state.user.pendingBalance || 0) - reward);
+      state.user.availableBalance = Number(state.user.availableBalance || 0) + reward;
+      state.user.totalEarned = Number(state.user.totalEarned || 0) + reward;
+
+      const task = state.tasks.find(t => String(t.id) === String(sub.taskId));
+      if (task) {
+        task.completedSlots = Number(task.completedSlots || 0) + 1;
+        if (task.completedSlots >= Number(task.totalSlots || 0)) {
+          task.status = 'completed';
+        }
+      }
+
+      state.transactions.push({
+        id: 'TX-' + Date.now(),
+        label: `টাস্ক অনুমোদিত: ${sub.taskTitle}`,
+        amount: reward,
+        status: 'approved',
+        createdAt: new Date().toISOString()
+      });
+
+      setState(state);
+      renderAll();
+      showAlertBox('admin-alert', `প্রুফ Approve করা হয়েছে (${formatBdt(reward)} Available Balance-এ যুক্ত হয়েছে)।`, 'success');
+    }
+    window.approveProofById = approveProofById;
+
+    function rejectProofById(submissionId) {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const state = getState();
+      const sub = state.submissions.find(s => String(s.id) === String(submissionId));
+      if (!sub || sub.status !== 'pending') return;
+
+      const reward = Number(sub.reward || 0);
+      sub.status = 'rejected';
+      state.user.pendingBalance = Math.max(0, Number(state.user.pendingBalance || 0) - reward);
+
+      setState(state);
+      renderAll();
+      showAlertBox('admin-alert', 'প্রুফ Reject করা হয়েছে।', 'success');
+    }
+    window.rejectProofById = rejectProofById;
+
+    function markWithdrawalPaid(withdrawalId) {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const state = getState();
+      const wd = state.withdrawals.find(w => String(w.id) === String(withdrawalId));
+      if (!wd || wd.status !== 'pending') return;
+
+      wd.status = 'paid';
+      setState(state);
+      renderAll();
+      showAlertBox('admin-alert', `উইথড্র #${wd.id} Paid হিসেবে মার্ক করা হয়েছে।`, 'success');
+    }
+    window.markWithdrawalPaid = markWithdrawalPaid;
+
+    function rejectAndRefundWithdrawal(withdrawalId) {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const state = getState();
+      const wd = state.withdrawals.find(w => String(w.id) === String(withdrawalId));
+      if (!wd || wd.status !== 'pending') return;
+
+      const amount = Number(wd.amount || 0);
+      wd.status = 'rejected';
+      state.user.availableBalance = Number(state.user.availableBalance || 0) + amount;
+      state.user.totalWithdrawn = Math.max(0, Number(state.user.totalWithdrawn || 0) - amount);
+
+      state.transactions.push({
+        id: 'TX-' + Date.now(),
+        label: `উইথড্র রিফান্ড (${wd.method} • ${wd.account})`,
+        amount,
+        status: 'refunded',
+        createdAt: new Date().toISOString()
+      });
+
+      setState(state);
+      renderAll();
+      showAlertBox('admin-alert', `উইথড্র Reject করা হয়েছে এবং ${formatBdt(amount)} Available Balance-এ রিফান্ড হয়েছে।`, 'success');
+    }
+    window.rejectAndRefundWithdrawal = rejectAndRefundWithdrawal;
+
+    document.getElementById('admin-reset-state-btn').addEventListener('click', () => {
+      if (!isAdminAuthenticated) {
+        openAdminPinModal();
+        return;
+      }
+      const fresh = createInitialState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      renderAll();
+      showAlertBox('admin-alert', 'সকল ডেটা রিসেট করা হয়েছে (৳0.00 ব্যালেন্স ও ০ টাস্ক)।', 'success');
+    });
+
+    // ==================== USER ACTIONS ====================
+    document.querySelectorAll('.user-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setUserTab(btn.dataset.tab);
+      });
+    });
+
+    document.getElementById('close-proof-modal-btn').addEventListener('click', closeProofModal);
     document.getElementById('cancel-proof-modal-btn').addEventListener('click', closeProofModal);
 
     document.getElementById('proof-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const taskId = document.getElementById('proof-task-id').value;
-        const proofText = document.getElementById('proof-text').value.trim();
-        const file = document.getElementById('proof-screenshot').files[0];
+        const taskId = document.getElementById('proof-modal-task-id').value;
+        const proofText = document.getElementById('proof-text-input').value.trim();
+        const file = document.getElementById('proof-file-input').files[0];
 
         if (!proofText) {
-          setFeedback('proof-feedback', 'অনুগ্রহ করে প্রুফ লিংক, ইউজারনেম বা বিবরণ লিখুন।', 'error');
+          showAlertBox('proof-modal-alert', 'অনুগ্রহ করে প্রুফ লিংক, ইউজারনেম বা বিবরণ লিখুন।', 'error');
           return;
         }
 
-        const state = loadState();
+        const state = getState();
         const task = state.tasks.find(t => String(t.id) === String(taskId));
         if (!task) {
-          setFeedback('proof-feedback', 'টাস্কটি পাওয়া যায়নি।', 'error');
+          showAlertBox('proof-modal-alert', 'টাস্কটি পাওয়া যায়নি।', 'error');
           return;
         }
 
@@ -620,17 +1417,16 @@
           createdAt: now
         });
 
-        saveState(state);
+        setState(state);
         closeProofModal();
-        renderApp();
-        setFeedback('withdraw-feedback', '');
+        renderAll();
+        showAlertBox('wallet-alert', '');
       } catch (err) {
-        setFeedback('proof-feedback', 'প্রুফ জমা দিতে সমস্যা হয়েছে।', 'error');
+        showAlertBox('proof-modal-alert', 'প্রুফ জমা দিতে সমস্যা হয়েছে।', 'error');
       }
     });
 
-    // Withdrawal form listener with ৳300.00 minimum enforcement
-    document.getElementById('withdraw-form').addEventListener('submit', (e) => {
+    document.getElementById('withdrawal-form').addEventListener('submit', (e) => {
       e.preventDefault();
       try {
         const method = document.getElementById('withdraw-method').value;
@@ -638,25 +1434,25 @@
         const amount = Number(document.getElementById('withdraw-amount').value);
 
         if (!account) {
-          setFeedback('withdraw-feedback', 'অনুগ্রহ করে অ্যাকাউন্ট নম্বর বা ওয়ালেট অ্যাড্রেস দিন।', 'error');
+          showAlertBox('wallet-alert', 'অনুগ্রহ করে অ্যাকাউন্ট নম্বর বা ওয়ালেট আইডি দিন।', 'error');
           return;
         }
 
         if (!amount || Number.isNaN(amount) || amount < MIN_WITHDRAWAL) {
-          setFeedback(
-            'withdraw-feedback',
-            `সর্বনিম্ন উইথড্র লিমিট ৳${MIN_WITHDRAWAL.toFixed(2)}। এর কম পরিমাণ উইথড্র করা যাবে না।`,
+          showAlertBox(
+            'wallet-alert',
+            `সর্বনিম্ন উইথড্র লিমিট ৳${MIN_WITHDRAWAL.toFixed(2)}। এর কম উইথড্র করা যাবে না।`,
             'error'
           );
           return;
         }
 
-        const state = loadState();
+        const state = getState();
         const available = Number(state.user.availableBalance || 0);
 
         if (amount > available) {
-          setFeedback(
-            'withdraw-feedback',
+          showAlertBox(
+            'wallet-alert',
             `আপনার Available Balance (${formatBdt(available)}) অপর্যাপ্ত।`,
             'error'
           );
@@ -676,39 +1472,40 @@
           createdAt: now
         });
 
-        saveState(state);
+        setState(state);
         e.target.reset();
-        renderApp();
-        setFeedback('withdraw-feedback', 'উইথড্র রিকোয়েস্ট সফলভাবে জমা হয়েছে।', 'success');
+        renderAll();
+        showAlertBox('wallet-alert', 'উইথড্র রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে।', 'success');
       } catch (err) {
-        setFeedback('withdraw-feedback', 'উইথড্র রিকোয়েস্ট প্রসেস করা যায়নি।', 'error');
+        showAlertBox('wallet-alert', 'উইথড্র রিকোয়েস্ট প্রক্রিয়া করা যায়নি।', 'error');
       }
     });
 
-    // Profile name update listener
-    document.getElementById('save-profile-name-btn').addEventListener('click', () => {
-      const nextName = document.getElementById('profile-name-input').value.trim();
-      if (!nextName) {
-        setFeedback('profile-feedback', 'অনুগ্রহ করে একটি বৈধ নাম লিখুন।', 'error');
+    document.getElementById('profile-save-btn').addEventListener('click', () => {
+      const updatedName = document.getElementById('profile-name-input').value.trim();
+      if (!updatedName) {
+        showAlertBox('profile-alert', 'অনুগ্রহ করে একটি বৈধ নাম লিখুন।', 'error');
         return;
       }
-      const state = loadState();
-      state.user.name = nextName;
-      saveState(state);
-      renderApp();
-      setFeedback('profile-feedback', 'প্রোফাইল নাম সংরক্ষিত হয়েছে।', 'success');
+      const state = getState();
+      state.user.name = updatedName;
+      setState(state);
+      renderAll();
+      showAlertBox('profile-alert', 'প্রোফাইল নাম সংরক্ষিত হয়েছে।', 'success');
     });
 
-    // Cross-tab storage synchronization
+    // Cross-tab and real-time localStorage synchronization under taskearn_shared_state_v1
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEY) {
-        renderApp();
+        renderAll();
       }
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-      loadState();
-      renderApp();
+      initTelegramWebApp();
+      getState();
+      renderAll();
+      checkAdminHash();
     });
   </script>
 </body>
